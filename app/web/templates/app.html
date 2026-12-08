@@ -1,0 +1,292 @@
+"""Главная страница календаря (Jinja-шаблон): неделя и день, единый фронтенд."""
+{% extends "base.html" %}
+{% block title %}Календарь — неделя{% endblock %}
+{% block head %}
+<style>
+/* календарь: неделя/день, сетка, события, модалки */
+.cal-wrap{display:flex;height:100vh;flex-direction:column}
+.topbar{display:flex;align-items:center;gap:12px;padding:10px 18px;background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:650;font-size:15px}
+.seg{display:flex;gap:2px;background:#f2f4f8;border-radius:10px;padding:3px}
+.seg button{border:0;background:transparent;border-radius:8px;padding:6px 13px;font-size:13px;color:var(--ink2);cursor:pointer}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);font-weight:600;box-shadow:var(--shadow-sm)}
+.nav{display:flex;align-items:center;gap:6px}
+.range{font-size:13px;color:var(--ink2);background:#f6f8fb;border:1px solid var(--line);border-radius:9px;padding:6px 11px}
+.spacer{flex:1}
+.account{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink2);background:#f6f8fb;border:1px solid var(--line);border-radius:999px;padding:5px 11px}
+.cal-area{flex:1;min-height:0;display:flex;flex-direction:column}
+.cal-scroll{flex:1;overflow:auto;position:relative}
+.cal-inner{min-width:820px}
+.cal-head{display:grid;grid-template-columns:60px repeat(7,1fr);position:sticky;top:0;background:#fff;z-index:5;border-bottom:1px solid var(--line2)}
+.dh{display:flex;flex-direction:column;align-items:center;padding:8px 0;cursor:pointer;user-select:none}
+.dh .wd{font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600}
+.dh .dn{font-size:16px;font-weight:600;width:30px;height:30px;display:grid;place-items:center;border-radius:50%}
+.dh.today .dn{background:var(--accent);color:#fff}
+.cal-body{display:grid;grid-template-columns:60px repeat(7,1fr);height:1344px}
+.gut{position:relative;border-right:1px solid var(--line)}
+.hl{position:absolute;right:8px;transform:translateY(-50%);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.col{position:relative;border-left:1px solid var(--line);background-image:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px 56px)}
+.col.today{background-color:#f4faf8}
+.ev{position:absolute;left:3px;right:3px;border:0;border-left:3px solid var(--accent);border-radius:7px;background:var(--accent-2);padding:3px 7px;cursor:pointer;overflow:hidden;text-align:left}
+.ev.one{background:#ecedfb;border-left-color:#4a55c7}
+.ev-t{font-size:12px;font-weight:600;color:var(--accent-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev-m{font-size:10.5px;color:#5d8c87}
+.ev.one .ev-t{color:#333c9e}.ev.one .ev-m{color:#727bbf}
+.day-top{display:flex;align-items:flex-end;justify-content:space-between;padding:20px 28px 14px;border-bottom:1px solid var(--line)}
+.day-title{margin:0;font-size:22px}
+.day-sub{color:var(--muted);font-size:13px}
+.day-grid{display:grid;grid-template-columns:60px 1fr;height:1536px;max-width:980px;margin:0 auto;padding:0 22px}
+.day-grid .col{background-image:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px 64px)}
+.day-grid .ev{padding:5px 10px}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,14px);background:#141c26;color:#fff;font-size:13px;padding:9px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:all .2s;z-index:100}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:1080px){.cal-inner{min-width:700px}}
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="cal-wrap">
+  <header class="topbar">
+    <div class="brand">📅 Календарь</div>
+    <div class="seg" role="tablist">
+      <button type="button" aria-pressed="true" data-view="week">Неделя</button>
+      <button type="button" aria-pressed="false" data-view="day">День</button>
+    </div>
+    <nav class="nav">
+      <button class="btn ghost" id="prev">←</button>
+      <button class="btn plain" id="today">Сегодня</button>
+      <button class="btn ghost" id="next">→</button>
+      <span class="range" id="range"></span>
+    </nav>
+    <span class="spacer"></span>
+    <button class="btn primary" id="addBtn">＋ Новое дело</button>
+    <div class="account" id="account"></div>
+  </header>
+
+  <div class="cal-area" id="weekArea">
+    <div class="cal-scroll" id="calScroll">
+      <div class="cal-inner">
+        <div class="cal-head" id="weekHead"></div>
+        <div class="cal-body" id="weekBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cal-area hidden" id="dayArea">
+    <div class="day-top">
+      <div><h1 class="day-title" id="dayTitle"></h1><p class="day-sub" id="daySub"></p></div>
+      <button class="btn ghost" id="dayAdd">＋ На этот день</button>
+    </div>
+    <div class="cal-scroll"><div class="day-grid" id="dayGrid"></div></div>
+  </div>
+</div>
+
+<dialog id="eventModal">
+  <form id="eventForm" style="padding:20px">
+    <h2 style="margin:0 0 14px;font-size:17px" id="evTitle">Новое дело</h2>
+    <div class="field"><label>Название</label><input id="fTitle" maxlength="80" autocomplete="off"></div>
+    <div class="seg" style="margin-bottom:14px">
+      <button type="button" data-kind="single" aria-pressed="true">Один раз</button>
+      <button type="button" data-kind="recurring" aria-pressed="false">Повторяется</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1.2fr .9fr .9fr;gap:10px">
+      <div class="field"><label id="fDateLbl">Дата</label><input type="date" id="fDate"></div>
+      <div class="field"><label>От</label><input type="time" id="fTime"></div>
+      <div class="field"><label>До</label><input type="time" id="fTimeEnd"></div>
+    </div>
+    <div class="field" id="recBlock" style="display:none">
+      <label>Дни недели (для еженедельных)</label>
+      <div style="display:flex;gap:6px" id="wdChips"></div>
+    </div>
+    <p class="err" id="evErr"></p>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px">
+      <button type="button" class="btn ghost" data-close>Отмена</button>
+      <button type="submit" class="btn primary">Сохранить</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var view='week';var cur=new Date();var events=[];
+var WD_S={1:'пн',2:'вт',3:'ср',4:'чт',5:'пт',6:'сб',7:'вс'};
+var MONTHS=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+function pad(n){return (n<10?'0':'')+n}
+function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function isoWd(d){return d.getDay()===0?7:d.getDay()}
+function startOfWeek(d){var x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-(isoWd(d)-1));return x}
+function addDays(d,n){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x}
+function toMin(t){var p=t.split(':');return +p[0]*60+(+p[1])}
+function fromMin(m){m=((m%1440)+1440)%1440;return pad(Math.floor(m/60))+':'+pad(m%60)}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+function loadEvents(){
+  fetch('/api/events?from='+ymd(addDays(cur,-7))+'&to='+ymd(addDays(cur,14)),{credentials:'same-origin'})
+    .then(r=>r.json()).then(d=>{events=d;render();}).catch(()=>toast('Ошибка загрузки'));
+}
+function render(){
+  if(view==='week')renderWeek();else renderDay();
+  document.getElementById('account').textContent='● u_…';
+}
+function renderWeek(){
+  var ws=startOfWeek(cur),el=$('weekHead'),i;
+  var h='<div class="gut"></div>';
+  for(i=1;i<=7;i++){var d=addDays(ws,i-1),t=ymd(d)===ymd(new Date());
+    h+='<div class="dh'+(t?' today':'')+'" data-ymd="'+ymd(d)+'"><span class="wd">'+WD_S[i]+'</span><span class="dn">'+d.getDate()+'</span></div>';}
+  el.innerHTML=h;
+  var b='<div class="gut">';
+  for(i=0;i<24;i++)b+='<div class="hl" style="top:'+(i*56)+'px">'+pad(i)+':00</div>';
+  b+='</div>';
+  for(i=0;i<7;i++){
+    var d2=addDays(ws,i),ds=ymd(d2),occ=events.filter(o=>o.date===ds);
+    b+='<div class="col'+(ds===ymd(new Date())?' today':'')+'" data-ymd="'+ds+'">'+
+      occ.map(o=>evHtml(o)).join('')+'</div>';
+  }
+  $('weekBody').innerHTML=b;
+  $('range').textContent=rangeLabel(ws,addDays(ws,6));
+  layoutCols();
+}
+function evHtml(o){
+  var sm=toMin(o.start),dur=o.duration||60;var cls=o.kind==='recurring'?'':'one';
+  return '<button type="button" class="ev '+cls+'" data-min="'+sm+'" data-end="'+(sm+dur)+'" style="top:'+(sm/60*56)+'px;height:'+Math.max(22,dur/60*56-2)+'px">'+
+    '<span class="ev-t">'+esc(o.title)+(o.photo?' 📷':'')+'</span>'+
+    '<span class="ev-m">'+o.start+(o.kind==='recurring'?' · 🔁':'')+'</span></button>';
+}
+function layoutCols(){
+  $$('#weekBody .col').forEach(col=>{
+    var evs=$$('.ev',col).map(el=>({el,s:+el.dataset.min,e:+el.dataset.end}));
+    evs.sort((a,b)=>a.s-b.s||a.e-b.e);
+    var groups=[],g=[],end=-1;
+    evs.forEach(x=>{
+      if(g.length&&x.s>=end){groups.push(g);g=[];end=-1}
+      g.push(x);end=Math.max(end,x.e);
+    });
+    if(g.length)groups.push(g);
+    groups.forEach(grp=>{
+      var cols=[];
+      grp.forEach(x=>{
+        var ci=-1;
+        for(var i=0;i<cols.length;i++){var c=cols[i];if(!c.length||c[c.length-1].e<=x.s){ci=i;break}}
+        if(ci<0){ci=cols.length;cols.push([])}
+        cols[ci].push(x);x.col=ci;
+      });
+      var n=cols.length;
+      grp.forEach(x=>{
+        x.el.style.left='calc('+(x.col*(100/n))+'% + 3px)';
+        x.el.style.width='calc('+(100/n)+'% - 6px)';
+      });
+    });
+  });
+}
+function rangeLabel(a,b){
+  if(a.getMonth()===b.getMonth())return a.getDate()+'–'+b.getDate()+' '+MONTHS[b.getMonth()];
+  return a.getDate()+' '+MONTHS[a.getMonth()]+' – '+b.getDate()+' '+MONTHS[b.getMonth()];
+}
+function renderDay(){
+  var ds=ymd(cur),occ=events.filter(o=>o.date===ds);
+  $('dayTitle').textContent=WD_S[isoWd(cur)]+', '+cur.getDate()+' '+MONTHS[cur.getMonth()];
+  $('daySub').textContent=occ.length?occ.length+' событий':'свободный день';
+  var g='<div class="gut">';
+  for(var i=0;i<24;i++)g+='<div class="hl" style="top:'+(i*64)+'px">'+pad(i)+':00</div>';
+  g+='</div><div class="col" data-ymd="'+ds+'">'+occ.map(o=>evHtmlDay(o)).join('')+'</div>';
+  $('dayGrid').innerHTML=g;
+  $('range').textContent=ds;
+}
+function evHtmlDay(o){
+  var sm=toMin(o.start),dur=o.duration||60;
+  return '<button type="button" class="ev '+(o.kind==='recurring'?'':'one')+'" style="top:'+(sm/60*64)+'px;height:'+Math.max(30,dur/60*64-2)+'px">'+
+    '<span class="ev-t">'+esc(o.title)+'</span><span class="ev-m">'+o.start+'–'+fromMin(sm+dur)+(o.photo?' 📷':'')+'</span></button>';
+}
+function $(id){return document.getElementById(id)}
+function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))}
+
+function setView(v){
+  view=v;
+  $$('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===v)));
+  $('weekArea').classList.toggle('hidden',v!=='week');
+  $('dayArea').classList.toggle('hidden',v!=='day');
+  if(v==='day')$('dayScroll') && ($('dayScroll').scrollTop=7*64);
+  render();
+}
+$$('.seg button').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
+$('prev').addEventListener('click',()=>{cur=addDays(cur,view==='week'?-7:-1);loadEvents()});
+$('next').addEventListener('click',()=>{cur=addDays(cur,view==='week'?7:1);loadEvents()});
+$('today').addEventListener('click',()=>{cur=new Date();loadEvents()});
+$('addBtn').addEventListener('click',()=>openModal({}));
+$('dayAdd').addEventListener('click',()=>openModal({date:ymd(cur)}));
+
+function openModal(o){
+  kind='single';
+  $('fTitle').value=o.title||'';
+  $('fDate').value=o.date||ymd(cur);
+  $('fTime').value=o.start||'10:00';
+  $('fTimeEnd').value=o.end||'';
+  setKind('single');
+  $('evErr').textContent='';
+  var dlg=$('eventModal');dlg.showModal();
+  setTimeout(()=>$('fTitle').focus(),60);
+}
+function setKind(k){
+  kind=k;
+  $$('#eventForm .seg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.kind===k)));
+  $('recBlock').style.display=k==='recurring'?'flex':'none';
+  $('fDateLbl').textContent=k==='single'?'Дата':'Серия с';
+}
+var kind='single';
+$$('#eventForm .seg button').forEach(b=>b.addEventListener('click',()=>setKind(b.dataset.kind)));
+$('eventForm').addEventListener('submit',async function(e){
+  e.preventDefault();
+  var title=$('fTitle').value.trim();if(!title){$('evErr').textContent='Введите название';return}
+  var d={title:title,kind:kind,notes:null,lab:null};
+  if(kind==='single'){
+    if(!$('fDate').value||!$('fTime').value){$('evErr').textContent='Укажите дату и время';return}
+    d.starts_at=$('fDate').value+'T'+$('fTime').value+':00';
+    d.ends_at=$('fTimeEnd').value?$('fDate').value+'T'+$('fTimeEnd').value+':00':null;
+    d.duration_minutes=60;d.by_weekday=null;d.time_local=null;d.start_date=null;d.until_date=null;d.freq=null;
+  }else{
+    var wds=$$('#wdChips button[aria-pressed="true"]').map(b=>+b.dataset.wd);
+    if(!wds.length){$('evErr').textContent='Выберите день недели';return}
+    d.starts_at=null;d.ends_at=null;d.duration_minutes=60;
+    d.freq='WEEKLY';d.interval=1;d.by_weekday=wds;
+    d.time_local=$('fTime').value||'10:00';d.start_date=$('fDate').value;d.until_date=null;
+  }
+  var res=await fetch('/api/events',{method:'POST',headers:{'Content-Type':'application/json'},
+    credentials:'same-origin',body:JSON.stringify(d)});
+  if(res.ok){$('eventModal').close();toast('Сохранено');loadEvents();}
+  else{var j=await res.json().catch(()=>({}));$('evErr').textContent=j.detail||'Ошибка сохранения';}
+});
+// чипы дней недели
+(function(){
+  var box=$('wdChips');
+  for(var w=1;w<=7;w++){
+    var b=document.createElement('button');b.type='button';b.dataset.wd=w;b.textContent=WD_S[w];
+    b.setAttribute('aria-pressed',String(w===3));
+    b.style.cssText='border:1px solid #d8dce6;background:#fff;border-radius:8px;width:40px;padding:7px 0;font-size:12.5px;cursor:pointer';
+    b.addEventListener('click',function(){
+      var on=this.getAttribute('aria-pressed')==='true';
+      this.setAttribute('aria-pressed',String(!on));
+      this.style.background=!on?'#0f766e':'#fff';this.style.color=!on?'#fff':'#475061';
+    });
+    box.appendChild(b);
+  }
+})();
+$$('#eventForm [data-close]').forEach(b=>b.addEventListener('click',()=>$('eventModal').close()));
+// клик по дню (шапка недели) → день
+$('weekHead').addEventListener('click',e=>{
+  var dh=e.target.closest('.dh');if(!dh)return;
+  cur=new Date(dh.dataset.ymd+'T00:00:00');setView('day');
+});
+// клик по ячейке → создать в этом слоте
+$('weekBody').addEventListener('click',e=>{
+  var col=e.target.closest('.col');if(!col||e.target.closest('.ev'))return;
+  var r=col.getBoundingClientRect(),mins=Math.floor((e.clientY-r.top)/56*60);
+  openModal({date:col.dataset.ymd,start:fromMin(Math.round(mins/30)*30)});
+});
+var toastTimer=null;
+function toast(m){var t=$('toast');t.textContent=m;t.classList.add('on');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),2200);}
+
+setView('week');loadEvents();
+</script>
+{% endblock %}

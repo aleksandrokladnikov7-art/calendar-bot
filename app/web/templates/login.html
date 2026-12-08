@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Вход — Календарь{% endblock %}
+{% block body %}
+<main style="min-height:100vh;display:flex;align-items:center;justify-content:center">
+  <form id="loginForm" style="width:340px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:30px 28px;box-shadow:0 20px 60px -30px rgba(22,27,36,.25)">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+      <span style="width:34px;height:34px;border-radius:10px;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700">📅</span>
+      <h1 style="font-size:19px;margin:0;font-weight:650">Календарь</h1>
+    </div>
+    <p style="color:var(--muted);font-size:13px;margin:0 0 20px">Личный календарь с напоминаниями в Telegram</p>
+    <div class="field"><label>Логин</label><input id="login" name="login" autocomplete="username" required></div>
+    <div class="field"><label>Пароль</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+    <p class="err" id="err"></p>
+    <button type="submit" class="btn primary" style="width:100%;justify-content:center">Войти</button>
+    <p style="text-align:center;font-size:13px;color:var(--muted);margin:16px 0 0">
+      Нет аккаунта? <a href="/register">Зарегистрироваться</a>
+    </p>
+  </form>
+</main>
+<script>
+document.getElementById('loginForm').addEventListener('submit', async function(e){
+  e.preventDefault();
+  var err=document.getElementById('err');err.textContent='';
+  var res=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',
+    body:JSON.stringify({login:this.login.value.trim(),password:this.password.value})});
+  if(res.ok){location.href='/app';}else{
+    var j=await res.json().catch(()=>({}));
+    err.textContent=j.detail||'Не удалось войти';
+  }
+});
+</script>
+{% endblock %}

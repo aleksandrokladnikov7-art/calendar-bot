@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Регистрация — Календарь{% endblock %}
+{% block body %}
+<main style="min-height:100vh;display:flex;align-items:center;justify-content:center">
+  <div style="width:440px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:30px 28px;box-shadow:0 20px 60px -30px rgba(22,27,36,.25)">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+      <span style="width:34px;height:34px;border-radius:10px;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700">📅</span>
+      <h1 style="font-size:19px;margin:0;font-weight:650">Регистрация</h1>
+    </div>
+    <p style="color:var(--muted);font-size:13.5px;line-height:1.6;margin:8px 0 18px">
+      Сейчас я создам вам аккаунт и дам ссылку на бота. Откройте её в телеграме —
+      бот подтвердит привязку и пришлёт логин и пароль для входа на сайт.
+    </p>
+    <div class="field">
+      <label>Ваш @username в Telegram (необязательно)</label>
+      <input id="username" placeholder="ivanov" autocomplete="off">
+    </div>
+    <button id="btnStart" class="btn primary" style="width:100%;justify-content:center">Получить ссылку на бота</button>
+    <p class="err" id="err"></p>
+    <div id="step2" class="hidden" style="margin-top:18px;border-top:1px solid var(--line);padding-top:16px">
+      <p style="font-size:14px;margin:0 0 12px">1. Нажмите на ссылку:</p>
+      <a id="deepLink" style="display:block;background:var(--accent-2);color:var(--accent-ink);border-radius:10px;padding:12px 14px;font-weight:600;word-break:break-all;margin-bottom:8px" target="_blank" rel="noopener">открыть бота…</a>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 12px">2. Нажмите «Запустить» / Start в телеграме. Бот пришлёт логин и пароль.</p>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span style="font-size:13px;color:var(--muted)" id="statusLine">Ожидаю подтверждение…</span>
+        <span class="spinner" style="width:16px;height:16px;border:2px solid var(--line2);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite"></span>
+      </div>
+      <button id="btnDone" class="btn ghost" style="margin-top:16px;width:100%;justify-content:center">Я получил пароль — перейти ко входу</button>
+    </div>
+    <style>@keyframes spin{to{transform:rotate(360deg)}}</style>
+    <p style="text-align:center;font-size:13px;color:var(--muted);margin:18px 0 0">Уже есть аккаунт? <a href="/login">Войти</a></p>
+  </div>
+</main>
+<script>
+var token=null;
+document.getElementById('btnStart').addEventListener('click',async function(){
+  var err=document.getElementById('err');err.textContent='';
+  var res=await fetch('/api/auth/link-token',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({username:document.getElementById('username').value.trim()||null})});
+  if(!res.ok){var j=await res.json().catch(()=>({}));err.textContent=j.detail||'Ошибка';return}
+  var data=await res.json();token=data.token;
+  document.getElementById('deepLink').href=data.deep_link;
+  document.getElementById('deepLink').textContent=data.deep_link;
+  document.getElementById('step2').classList.remove('hidden');
+  document.getElementById('btnStart').disabled=true;
+  document.getElementById('btnStart').textContent='Ссылка создана';
+  poll();
+});
+async function poll(){
+  if(!token)return;
+  var res=await fetch('/api/auth/link-status?token='+encodeURIComponent(token));
+  var j=await res.json();
+  if(j.status==='active'){
+    document.getElementById('statusLine').textContent='✅ Аккаунт привязан!';
+    document.querySelector('.spinner').style.display='none';
+  }else if(j.status==='expired'){
+    document.getElementById('statusLine').textContent='⚠️ Ссылка устарела. Запросите новую.';
+    document.querySelector('.spinner').style.display='none';
+    document.getElementById('btnStart').disabled=false;
+    return;
+  }else{
+    setTimeout(poll,3000);
+  }
+}
+document.getElementById('btnDone').addEventListener('click',()=>{location.href='/login'});
+</script>
+{% endblock %}

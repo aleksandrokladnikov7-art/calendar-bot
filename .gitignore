@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Env / секреты
+.env
+.env.*
+!.env.example
+
+# База и загрузки (локально)
+*.db
+*.sqlite3
+uploads/
+
+# Редакторы и ОС
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Артефакты проверок
+.office-verify/

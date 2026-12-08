@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Календарь{% endblock %}</title>
+<style>
+*{box-sizing:border-box}
+:root{
+  --bg:#eef1f5;--surface:#fff;--ink:#161b24;--ink2:#475061;--muted:#8b93a3;
+  --line:#e9ebf1;--line2:#d8dce6;--accent:#0f766e;--accent-2:#e6f4f1;--accent-ink:#0a5a54;
+  --danger:#cf3f45;
+}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  font-size:14px;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select{font-family:inherit;font-size:14px}
+a{color:var(--accent)}
+.hidden{display:none!important}
+.btn{display:inline-flex;align-items:center;gap:7px;border:1px solid transparent;border-radius:10px;
+  padding:9px 16px;font-size:14px;font-weight:550;transition:all .15s}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.primary:hover{background:#0c6a63}
+.btn.ghost{background:var(--surface);border-color:var(--line2);color:var(--ink2)}
+.btn.ghost:hover{background:#f6f8fb;color:var(--ink)}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label{font-size:12.5px;font-weight:600;color:var(--ink2)}
+.field input,.field select{width:100%;border:1px solid var(--line2);border-radius:10px;
+  padding:10px 12px;background:#fff;color:var(--ink)}
+.field input:focus,.field select:focus{outline:none;border-color:var(--accent);
+  box-shadow:0 0 0 3px rgba(15,118,110,.13)}
+.err{color:var(--danger);font-size:13px;min-height:18px;margin:2px 0 8px}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,14px);background:#141c26;color:#fff;
+  font-size:13px;padding:9px 16px;border-radius:10px;box-shadow:0 10px 30px -8px rgba(0,0,0,.5);
+  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:100}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+dialog{border:0;padding:0;border-radius:16px;box-shadow:0 30px 90px -30px rgba(16,24,40,.55);
+  width:560px;max-width:calc(100vw - 32px);color:var(--ink)}
+dialog::backdrop{background:rgba(17,24,34,.44)}
+</style>
+{% block head %}{% endblock %}
+</head>
+<body>
+{% block body %}{% endblock %}
+</body>
+</html>
